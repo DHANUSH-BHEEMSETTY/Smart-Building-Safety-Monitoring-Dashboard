@@ -7,17 +7,14 @@ __pycache__/
 venv/
 env/
 ENV/
-.env
-.venv
+.venv/
 
 # Jupyter Notebook checkpoints
-.ipynb_checkpoints
+.ipynb_checkpoints/
 
-# Datasets and Media
+# Datasets, Media & Archives
 data/
 datasets/
-images/
-labels/
 *.mp4
 *.avi
 *.mov
@@ -27,8 +24,9 @@ labels/
 *.pt
 *.pth
 *.onnx
-# Include fine-tuned model weights in models/ for out-of-the-box teammate execution
+# Track fine-tuned runtime weights in models/ and base COCO person detector
 !models/*.pt
+!yolov8n.pt
 
 # Credentials & Secrets (NEVER COMMIT)
 .env
@@ -36,9 +34,13 @@ credentials.json
 *.pem
 *.key
 
-# Run outputs & benchmarks
+# Run outputs, benchmarks & temporary scratch files
 runs/
 runs_benchmark/
+weights/
+scratch/
 
-# Submodules
-Real-Time-Restricted-Area-Monitoring-System-with-yolo-main/
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+.kombai/
