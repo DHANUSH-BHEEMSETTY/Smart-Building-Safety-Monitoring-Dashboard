@@ -1,25 +1,22 @@
 # Trained Model Weights
 
-This directory contains the fine-tuned YOLOv11 model weights used by the Smart Building Safety Monitoring Dashboard.
+This directory contains the fine-tuned YOLO model weights used by the **SmartBuildAI** pipeline.
 
-## Required Files
+## Included Files
 
 | File | Source Notebook | Task | Classes |
 |---|---|---|---|
-| `yolo11n_fire_smoke_best.pt` | `yolo-v11-fully-trained.ipynb` / `yolo_v11_smoke and fire.ipynb` | Smoke & Fire Detection | smoke, fire |
-| `yolo11n_weapon_best.pt` | `yolov11-weapon-detection.ipynb` | Weapon Detection | gun, knife |
+| `yolo11n_fire_smoke_best.pt` | `yolo-v11-fully-trained.ipynb` | Smoke & Fire Detection | `smoke`, `fire` |
+| `yolo11n_weapon_best.pt` | `yolov11-weapon-detection.ipynb` | Weapon Detection (2-class) | `gun`, `knife` |
+| `yolov8s_weapon_detector_best.pt` | `yolo-weapon-detection-training.ipynb` | Weapon + Distractor Detection (6-class) | `gun`, `knife`, `card`, `bill`, `smartphone`, `purse` |
 
-## How to Obtain & Place Weights
-
-1. Open your Kaggle notebook output for each training run.
-2. Download the `best.pt` file from the output ZIP archive (e.g. `yolo11n_30ep_results.zip` or `yolo11n_weapon_results.zip`).
-3. Rename and place them directly in this directory (`models/`) with the filenames shown above.
+> Note: Generic COCO-pretrained `yolov8n.pt` (used for person detection in restricted zones) lives in the repository root.
 
 ---
 
 ## Model Benchmark & Evaluation Summary
 
-Both models were trained on Kaggle utilizing dual NVIDIA Tesla T4 GPUs with the YOLOv11n (nano) architecture for 30 epochs at 640×640 image resolution.
+Both YOLOv11n models were trained on Kaggle utilizing dual NVIDIA Tesla T4 GPUs for 30 epochs at 640×640 image resolution.
 
 ### 1. Smoke & Fire Detection Model (`yolo11n_fire_smoke_best.pt`)
 - **Dataset:** `sayedgamal99/smoke-fire-detection-yolo` (3,094 validation images, 3,917 instances)
@@ -45,3 +42,7 @@ Both models were trained on Kaggle utilizing dual NVIDIA Tesla T4 GPUs with the 
   - **Precision:** **83.67%** (`0.8367`)
   - **Recall:** **69.12%** (`0.6912`)
 - **Average Inference Latency:** **19.40 ms/frame** (~51.5 FPS)
+
+### 3. Weapon + Distractor Model (`yolov8s_weapon_detector_best.pt`)
+- **Classes:** `['gun', 'knife', 'card', 'bill', 'smartphone', 'purse']` (nc: 6)
+- **Purpose:** Reduces false positives from everyday handheld items (`card`, `bill`, `smartphone`, `purse`) before dispatching weapon alerts.

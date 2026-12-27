@@ -1,0 +1,669 @@
+\documentclass{ieeeaccess}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-\do\_}
+\usepackage{bm}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% IEEE Access Section and Subsection Numbering Requirements
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{subsubsection}}
+
+\begin{document}
+\history{[To be assigned by editor]}
+\doi{[To be assigned by editor]}
+
+\title{An Integrated Vision-Based Framework for Fire, Weapon, and Intrusion Detection with Automatic Evacuation Routing in Smart Buildings}
+
+\author{\uppercase{B. Mahitha}\authorrefmark{1},
+\uppercase{B. Dhanush}\authorrefmark{1},
+\uppercase{O. Mounika}\authorrefmark{1},
+\uppercase{E. Veda Sree}\authorrefmark{1},
+and \uppercase{Kandru Lakshmi Sai Praneeth}\authorrefmark{2}}
+
+\address[1]{School of Computer Science and Engineering, VIT-AP University, Amaravati 522237, Andhra Pradesh, India\\ (e-mail: \texttt{mahitha.23bce9076@vitapstudent.ac.in}; \texttt{dhanush.23bce9640@vitapstudent.ac.in};\\\texttt{mounika.23bce20018@vitapstudent.ac.in}; \texttt{vedasree.23bce7084@vitapstudent.ac.in})}
+\address[2]{School of Computer Science and Engineering, VIT-AP University, Amaravati 522237, Andhra Pradesh, India (e-mail: \texttt{saipraneeth.k@vitap.ac.in})}
+\tfootnote{This research received no external funding or grant support.}
+
+\markboth
+{B. Mahitha \headeretal: An Integrated Vision-Based Framework for Multi-Hazard Monitoring in Smart Buildings}
+{B. Mahitha \headeretal: An Integrated Vision-Based Framework for Multi-Hazard Monitoring in Smart Buildings}
+
+\corresp{Corresponding author: Kandru Lakshmi Sai Praneeth (e-mail: saipraneeth.k@vitap.ac.in).}
+
+\begin{abstract}
+Modern indoor facilities face compound life-safety threats spanning combustion outbreaks, armed assailants, and security zone intrusions. Existing building safety monitoring systems remain fragmented, wherein visual surveillance operates in isolation from access control and emergency egress networks. Furthermore, single-frame object detectors trigger frequent false alarms by confusing ambient illumination or garments with combustion, and mistaking handheld personal items for lethal weapons. This paper presents an integrated, edge-deployable, vision-driven multi-hazard safety monitoring and dynamic evacuation framework. In thirty-epoch validation benchmarks, the primary dual-hazard combustion detector achieved an overall mean average precision at fifty percent intersection over union of 0.7478 (flame average precision 0.8066, smoke average precision 0.6890), while an auxiliary six-class lethal weapon and distractor discriminator attained an overall validation mean average precision of 0.9747. On held-out test imagery, the combustion detector achieved [INSERT UPDATED YOLO TEST SPLIT METRICS HERE]. To overcome false alarms, the architecture incorporates physical optical chrominance gating, human clothing intersection-over-union suppression, and sliding-window temporal persistence filters. Confirmed visual hazards dynamically prune compromised nodes in a topological floor-plan graph. Dynamic shortest-safe path computation required a mean latency of 0.18 milliseconds on a consumer central processing unit within an end-to-end pipeline latency of 268.44 milliseconds. The system autonomously dispatches verified emergency telemetry, annotated snapshots, and dynamic evacuation maps within 1.2 seconds of threat confirmation.
+\end{abstract}
+
+\begin{keywords}
+Computer vision, dynamic evacuation routing, edge computing, false-alarm suppression, fire detection, object detection, smart buildings, weapon detection.
+\end{keywords}
+
+\titlepgskip=-15pt
+
+\maketitle
+
+\section{Introduction}
+\label{sec:introduction}
+\IEEEPARstart{B}{uilt} environments such as commercial complexes, university campuses, healthcare facilities, and manufacturing plants face diverse and compounding life-safety emergencies. These hazards primarily encompass rapid combustion outbreaks, active armed assailant incursions, and unauthorized intrusions into restricted perimeters. In high-occupancy structures, electrical faults or chemical reactions can initiate rapid flame fronts and opaque smoke plumes within minutes, degrading corridor visibility and obstructing escape paths. Concurrently, the unauthorized introduction of lethal weapons, such as handguns or edged blades, creates an acute tactical crisis in which every second of detection delay increases potential human casualties. Furthermore, after-hours trespassing into restricted vaults, server rooms, or hazardous equipment enclosures often precedes equipment sabotage, industrial theft, or life-threatening accidents.
+
+Despite continuous advances in computer vision, contemporary building life-safety frameworks suffer from three systemic architectural bottlenecks:
+\begin{enumerate}
+    \item \textit{The Handheld Distractor Problem in Weapon Surveillance:} Generic deep learning detectors trained on binary firearm datasets (weapon versus background) frequently confuse benign everyday objects with lethal weapons. Handheld items such as black smartphones, leather wallets, access cards, and paper currency share aspect ratios, edge gradients, and grip poses with concealed handguns under elevated closed-circuit television (CCTV) viewing angles. In high-density settings, this generates frequent false alarms, resulting in operator alert fatigue and the eventual disabling of automated monitoring systems.
+    \item \textit{Optical Reflections and Garment Confusion in Fire Detection:} Single-frame convolutional neural networks (CNNs) evaluate spatial feature maps without physical combustion awareness. Under variable indoor lighting, specular reflections off metallic surfaces, vehicle headlights through windows, amber emergency signage, and red or orange worker uniforms are repeatedly misclassified as active flames. In industrial facilities where personnel wear high-visibility protective apparel, unaugmented detectors produce near-continuous false alarms.
+    \item \textit{The Vision-to-Graph Disconnect in Evacuation Routing:} Conventional building life-safety sensors (ionization smoke detectors, heat sensors) remain completely decoupled from emergency egress routing. Algorithmic evacuation literature focuses on theoretical path optimization using Dijkstra or A* algorithms over pre-rendered Building Information Modeling (BIM) architectures or synthetic static graphs. Crucially, these pathfinders do not interface with live video streams. When an active fire spreads across a hallway or an armed assailant enters a foyer, static systems continue directing occupants toward the nearest pre-configured exit, even when that trajectory leads directly into the hazard zone.
+\end{enumerate}
+
+To resolve these limitations, this paper introduces an integrated, edge-deployable, vision-driven multi-hazard safety monitoring and dynamic evacuation framework. The primary contributions of this work are as follows:
+\begin{enumerate}
+    \item \textit{Edge Model Selection and Computational Benchmarking:} We benchmark four single-stage object detection backbones---You Only Look Once (YOLO) architectures YOLOv8n, YOLO11n, and YOLO26n, alongside Real-Time Detection Transformer (RT-DETR-L)---across standardized 15-epoch screening budgets on Sayed Gamal fire and smoke validation data (3,094 images and 3,917 evaluated instances). We demonstrate that YOLO11n achieves an optimal trade-off on edge hardware, requiring 6.4 giga floating-point operations (GFLOPs) and 2,582,542 parameters while delivering a validation mean average precision at 50\% intersection over union (IoU) (mAP@50) of 0.7073.
+    \item \textit{Physics-Guided Optical and Clothing Fire Guardians:} We engineer a multi-stage verification pipeline that combines human bounding-box overlap rejection ($\tau_{\text{clothing}} = 0.40$ Intersection over Area, IoA) with optical combustion chrominance gating ($R > G > B$ and Hue-Saturation-Value (HSV) boundaries) and smoke Laplacian texture variance ($\sigma_{\text{Laplace}}^2 \ge 40.0$), coupled with a 4-of-10 frame temporal sliding-window persistence filter (\texttt{FireAlertManager}) that suppresses transient flickering and delays alert dispatch by 1.04 s to verify genuine combustion.
+    \item \textit{Six-Class Anti-Distractor Discrimination for Weapon Detection:} To enhance discrimination between edged weapons and firearms, we integrate an explicit six-class YOLOv8s discriminator fine-tuned on lethal weapons (\texttt{gun}, \texttt{knife}) alongside common handheld distractors (\texttt{smartphone}, \texttt{card}, \texttt{bill}, \texttt{purse}). Paired with a 3-of-6 frame persistence filter (\texttt{WeaponAlertManager}), the ensemble achieves verified weapon detection and suppresses handheld distractors on fixed test images while eliminating premature pocket-reaching false alarms in multi-event video evaluation.
+    \item \textit{Closed-Loop Vision-to-Graph Dynamic Evacuation Routing:} We bridge the disconnect between video surveillance and building egress by dynamically pruning compromised nodes and severing incident edges in an undirected topological floor-plan graph upon verified visual hazard detection. Safe evacuation paths are calculated in a measured mean latency of 0.18 ms on a central processing unit (CPU) within an end-to-end decision pipeline mean latency of 268.44 ms, autonomously rendering safe egress vector maps and broadcasting incident alerts via an asynchronous FastAPI backend and Telegram application programming interface (API) dispatcher with a 60 s deduplication cooldown.
+\end{enumerate}
+
+The remainder of this paper is organized as follows: Section~\ref{sec:related_work} reviews related literature across five domain pillars. Section~\ref{sec:system_architecture} outlines the system architecture and mathematical formulation. Section~\ref{sec:datasets_and_training} details the datasets and training configurations. Section~\ref{sec:alert_logic} defines the false-alarm control rules. Section~\ref{sec:experiments_and_results} presents empirical benchmark evaluations. Section~\ref{sec:discussion} discusses operational trade-offs and limitations. Section~\ref{sec:conclusion} concludes the paper.
+
+\section{Related Work}
+\label{sec:related_work}
+To contextualize our framework and demonstrate the necessity of multi-hazard integration, we surveyed 30 peer-reviewed studies cataloged in Table~\ref{tab:literature_comparison}. The surveyed literature spans five core domains: vision-based fire detection, surveillance weapon detection, spatial video surveillance, indoor evacuation pathfinding, and smart building Internet of Things (IoT) frameworks.
+
+\begin{table*}[t]
+\caption{Systematic Literature Survey and Comparative Matrix of 30 Surveyed Research Studies}
+\label{tab:literature_comparison}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{p{2.4cm}p{2.5cm}p{3.1cm}p{3.8cm}p{4.2cm}}
+\toprule
+\textbf{Author \& Year} & \textbf{Domain / Task} & \textbf{Method / Architecture} & \textbf{Reported Findings / Metrics} & \textbf{Distinction From Our Framework} \\
+\midrule
+Elhanashi \textit{et al.} (2025) \cite{elhanashi2025early} & Fire/smoke detection survey & Deep CNNs and Vision Transformers & Comprehensive review across D-Fire and BoW-Fire & Survey only; no operational edge pipeline, distractor filter, or pathfinder. \\
+Zhang \textit{et al.} (2024) \cite{zhang2024improved} & Industrial fire/smoke & Improved YOLOv8n network & mAP@50 $>$ 80\% at $>$ 60 FPS in factory video & Factory-confined; lacks human clothing IoU rejection and evacuation routing. \\
+Sozol \textit{et al.} (2025) \cite{sozol2025indoor} & Indoor fire/smoke tracking & Optimized YOLOv5 + DeepSORT & mAP@50 of 92.1\% on indoor dataset & Tracking adds compute; no optical chrominance filter or multi-hazard modules. \\
+Hashmi \textit{et al.} (2021) \cite{hashmi2021application} & CCTV weapon detection & YOLOv3, YOLOv4, Faster R-CNN & $\sim$90\% firearm precision on GPU & Binary firearm focus; no distractor suppression, knife detection, or persistence. \\
+Narejo \textit{et al.} (2021) \cite{narejo2021weapon} & Surveillance weapon detection & YOLOv3 with Darknet-53 & 88\%--91\% firearm localization precision & Older model; high false alarms on handheld objects; no temporal filtering. \\
+Murugan \textit{et al.} (2025) \cite{murugan2025ai} & Weapon detection survey & Structured review of 101 AI studies & Open-set distractor false alarms identified as top gap & Survey only; corroborates our distractor suppression taxonomy. \\
+Duong \textit{et al.} (2023) \cite{duong2023deep} & Video anomaly survey & Reconstruction and prediction models & Taxonomy across UCSD, Avenue, ShanghaiTech & Unsupervised anomaly scores lack domain explainability and curfew rules. \\
+Nayak \textit{et al.} (2021) \cite{nayak2021comprehensive} & Anomaly detection review & Spatio-temporal deep architectures & Review of CNNs and graph models & False triggers from shadows; does not enforce deterministic spatial polygons. \\
+Mirahadi \& McCabe (2021) \cite{mirahadi2021evacusafe} & Indoor evacuation routing & Dijkstra pathfinding + BIM & EvacuSafe dynamic routing in high-rise BIM & Relies on heavy 3D BIM; disconnected from live CCTV surveillance feeds. \\
+Oyola \textit{et al.} (2017) \cite{oyola2017dijkstra} & Multi-exit evacuation & SSER backward search Dijkstra & Rapid shortest-safe paths in synthetic grids & Simulated graphs only; lacks integration with real-time visual hazard detectors. \\
+Zhu \textit{et al.} (2024) \cite{zhu2024research} & Dynamic fire evacuation & Improved A* with hazard cost & 28.4\% faster path search in terrain simulations & Outdoor geospatial focus; lacks indoor topological graphs and camera feeds. \\
+Mohammadi\-ounotikandi \textit{et al.} (2023) \cite{mohammadiounotikandi2023fire} & Smart building evacuation & IoT sensor network + EPO-PSO & Reduced evacuation time over genetic algorithms & Dedicated hardware sensors; high installation cost; no visual threat verification. \\
+Kamel \textit{et al.} (2022) \cite{kamel2022iot} & Campus fire management & IoT sensors + PIR counting + SMS & Automated alerts in university campus & Discrete sensors have blind spots; no camera-based flame or weapon monitoring. \\
+Khan \textit{et al.} (2024) \cite{khan2024comprehensive} & Building IoT evacuation & Multi-sensor IoT + adaptive routing & Dynamic rerouting away from hazardous corridors & Hardware-sensor dependent; lacks video AI for fire, weapons, or intrusion. \\
+Redmon \textit{et al.} (2016) \cite{redmon2016you} & Real-time object detection & Single-stage YOLO architecture & 45 FPS with 63.4\% mAP on PASCAL VOC & Foundational architecture; lower small-object spatial accuracy than modern necks. \\
+Zhao \textit{et al.} (2024) \cite{zhao2024detrs} & Transformer object detection & RT-DETR hybrid encoder & 53.0\% AP on COCO at 114 FPS on GPU & High compute (105.3 GFLOPs, 184.6 ms CPU latency); prohibitive for edge CPU. \\
+Jocher \& Qiu (2024) \cite{jocher2024yolo11} & Real-time object detection & YOLO11 with C3k2 and C2PSA & Higher accuracy with fewer FLOPs than YOLOv8 & General detector; lacks safety-specific chrominance and distractor guardians. \\
+Dijkstra (1959) \cite{dijkstra1959note} & Shortest-path algorithm & Greedy single-source graph search & Exact shortest paths in $\mathcal{O}(|E| + |V|\log|V|)$ & Static formulation; does not incorporate automated live-vision edge severing. \\
+de Ven{\^a}ncio \textit{et al.} (2022) \cite{devenancio2022automatic} & Edge fire detection & Fast-YOLO on D-Fire dataset & 15--30 FPS on Raspberry Pi edge devices & Single-frame inference without temporal persistence; prone to reflection alarms. \\
+Wang \textit{et al.} (2021) \cite{wang2021dynamic} & Dynamic fire path planning & BIM + FDS fire simulation + Dijkstra & Up to 21\% reduction in egress time & Requires heavy 3D BIM and offline simulations; no live camera integration. \\
+Castillo \textit{et al.} (2022) \cite{castillo2022human} & Weapon false-alarm control & Human pose keypoints + weapon context & Significant false-alarm reduction on phones & Pose pipeline adds $>$ 120 ms latency; exceeds edge CPU frame-processing budgets. \\
+Choi \& Kim (2023) \cite{choi2023loitering} & Vision loitering detection & Human detection + trajectory dwell & $>$ 92\% precision in outdoor loitering & Outdoor focus; lacks building interior polygons, foot projection, and curfews. \\
+Xu \textit{et al.} (2024) \cite{xu2024research} & Complex fire detection & Coordinate-attention YOLOv8 & 84.6\% mAP@50 at 65 FPS & Model-only tuning; lacks optical chrominance rules to reject specular glints. \\
+Ibrahim \textit{et al.} (2023) \cite{ibrahim2023help} & Evacuation path planning & Dynamic graph search + congestion & Reduced evacuation bottleneck clearance & Focuses on crowd density; lacks visual detection of fire or armed threats. \\
+Thakur \textit{et al.} (2024) \cite{thakur2024realtime} & Surveillance weapon detection & Fine-tuned YOLOv8 on firearms & $>$ 90\% mAP@50 on merged weapon data & Static frame evaluation; lacks handheld distractor discrimination and persistence. \\
+Almatared \textit{et al.} (2024) \cite{almatared2024digital} & Digital twin evacuation & Digital twin BIM + IoT sensor streams & 3D spatial visualization of fire sensor status & Costly 3D digital-twin setup; no automated camera AI or security monitoring. \\
+Dalal \textit{et al.} (2024) \cite{dalal2024improving} & Quantized edge surveillance & Quantized lightweight YOLO models & Reduced model size and real-time edge FPS & Single threat focus; lacks multi-hazard correlation and dynamic escape routing. \\
+Chino \textit{et al.} (2015) \cite{chino2015bowfire} & Color/texture fire detection & YCbCr/HSV color rules + BoW texture & Effective rejection of reddish false regions & Handcrafted features without deep CNNs; slow per-frame processing. \\
+Wang \textit{et al.} (2023) \cite{wang2023yolov7} & Real-time object detection & YOLOv7 with E-ELAN architecture & 56.8\% AP on COCO test-dev & High parameter complexity; general detector without hazard-specific filtering. \\
+Bewley \textit{et al.} (2016) \cite{bewley2016simple} & Real-time object tracking & SORT with Kalman and Hungarian match & 60 Hz tracking speed on standard CPU & Tracks unconstrained trajectories; lacks zone polygon curfews and access rules. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Vision-Based Fire and Smoke Detection}
+Optical fire detection offers substantial advantages over physical ionization or thermal sensors, as video cameras capture combustion plumes across large indoor volumes without waiting for particulate matter to reach ceiling sensors. Elhanashi \textit{et al.} \cite{elhanashi2025early} provided an extensive survey of deep learning fire models, noting that while convolutional networks achieve high recall on open benchmark datasets such as D-Fire \cite{devenancio2022automatic} and BoW-Fire \cite{chino2015bowfire}, their deployment in edge environments is hindered by high false-alarm rates. Zhang \textit{et al.} \cite{zhang2024improved} proposed an improved YOLOv8n network for smart factories, achieving over 80\% mAP@50, but reported persistent false detections caused by heated machinery and amber lighting. Sozol \textit{et al.} \cite{sozol2025indoor} implemented hyperparameter-optimized YOLOv5 combined with DeepSORT tracking to monitor indoor smoke propagation, reaching 92.1\% mAP@50. However, bounding-box tracking does not resolve false positives caused by reddish surfaces or high-visibility clothing. Xu \textit{et al.} \cite{xu2024research} incorporated coordinate attention mechanisms into YOLOv8 to improve detection in complex scenes, reaching 84.6\% mAP@50.
+
+A critical limitation across these deep learning studies is their reliance on isolated frame inference without physical combustion verification. Decades earlier, Chino \textit{et al.} \cite{chino2015bowfire} established that color segmentation in YCbCr and HSV spaces combined with texture analysis is necessary to reject non-fire reddish regions. Our architecture bridges this gap by pairing modern YOLO11n detection with automated optical combustion chrominance and human clothing suppression guardians.
+
+\subsection{Surveillance Weapon Detection and Distractor Mitigation}
+Automated weapon detection in surveillance feeds is critical for active shooter interdiction. Hashmi \textit{et al.} \cite{hashmi2021application} evaluated YOLOv3, YOLOv4, and Faster R-CNN on CCTV feeds, reporting 90\% firearm precision under controlled GPU execution. Narejo \textit{et al.} \cite{narejo2021weapon} applied YOLOv3 for firearm localization in smart surveillance, achieving 88\% to 91\% precision. Thakur \textit{et al.} \cite{thakur2024realtime} demonstrated real-time weapon localization using fine-tuned YOLOv8 models.
+
+In a comprehensive structured literature review of 101 AI weapon detection studies from 2016 to 2025, Murugan \textit{et al.} \cite{murugan2025ai} concluded that open-set false alarms on benign handheld items and occlusion represent the single greatest impediment to real-world deployment. When individuals hold everyday items such as smartphones, wallets, or identification cards, the object aspect ratio and hand grip geometry closely resemble a compact firearm under surveillance angles. Castillo \textit{et al.} \cite{castillo2022human} addressed this by combining 2D human pose estimation keypoints with weapon bounding boxes. However, multi-person pose estimation introduces over 120 ms of latency per frame, exceeding the computational capacity of edge CPUs. Our work addresses this distractor challenge without pose estimation by introducing an explicit six-class YOLOv8s discriminator fine-tuned on lethal weapons alongside common distractors, augmented by spatial overlap suppression and temporal persistence filtering.
+
+\subsection{Spatial Video Surveillance and Restricted Zone Monitoring}
+Video anomaly detection in surveillance has traditionally relied on unsupervised autoencoder reconstruction or future-frame prediction networks, as surveyed by Duong \textit{et al.} \cite{duong2023deep} and Nayak \textit{et al.} \cite{nayak2021comprehensive}. While mathematically rigorous, unsupervised anomaly scores lack operational interpretability: a person taking an atypical walking route or a moving shadow triggers high anomaly scores, whereas an unauthorized individual walking calmly into a secure vault may go undetected. Choi and Kim \cite{choi2023loitering} demonstrated that deep learning human detection coupled with dwell-time trajectory analysis provides an effective mechanism for loitering detection. Bewley \textit{et al.} \cite{bewley2016simple} introduced Simple Online and Realtime Tracking (SORT), pairing Kalman filtering with Hungarian data association.
+
+Rather than relying on uninterpretable anomaly scores, our architecture deploys a deterministic spatial-temporal rule engine. Person bounding boxes are projected to ground-contact foot points and evaluated against user-defined non-convex zone polygons using Jordan curve ray-casting. Trajectory dwell times are tracked via a sliding-window manager, and access violations are evaluated strictly against configurable schedule curfews.
+
+\subsection{Dynamic Building Evacuation Pathfinding}
+The mathematical foundation of shortest-path computation was formulated by Dijkstra \cite{dijkstra1959note}. In building safety, evacuation pathfinding has traditionally been linked with Building Information Modeling (BIM) or physical IoT sensor arrays. Mirahadi and McCabe \cite{mirahadi2021evacusafe} developed EvacuSafe, applying Dijkstra's algorithm to compute evacuation routes in high-rise buildings based on pre-simulated geometries. Oyola \textit{et al.} \cite{oyola2017dijkstra} proposed the Shortest-Safe Evacuation Routes (SSER) algorithm, using backward search Dijkstra to handle dynamic hazard spread. Zhu \textit{et al.} \cite{zhu2024research} formulated an improved A* algorithm with dynamic hazard cost functions to prevent evacuees from encountering advancing flame fronts. Wang \textit{et al.} \cite{wang2021dynamic} integrated BIM with Fire Dynamics Simulator (FDS) modeling to update evacuation paths, reducing evacuation times by up to 21\%. Ibrahim \textit{et al.} \cite{ibrahim2023help} developed adaptable evacuation planning incorporating corridor congestion models.
+
+Despite their algorithmic sophistication, a fundamental disconnect exists across these pathfinding studies: they operate on static graphs, synthetic hazard simulations, or heavy 3D BIM models, completely isolated from real-time surveillance video streams. None of these systems receive live visual bounding-box detections to dynamically sever an impassable hallway or compromised room. In parallel, smart building IoT frameworks \cite{mohammadiounotikandi2023fire,kamel2022iot,khan2024comprehensive,almatared2024digital} deploy physical environmental sensors (smoke, heat, passive infrared). Although useful, physical sensors suffer from installation expenses, localized blind spots, and an absence of visual confirmation. Our framework bridges this division by coupling live YOLO11n hazard alerts directly to topological graph edge weights, pruning compromised nodes in 0.18 ms within a 268.44 ms end-to-end decision pipeline and broadcasting rerouted maps directly to occupants.
+
+\subsection{Evolution of Real-Time Object Detection Backbones}
+Single-stage object detection originated with the YOLO architecture by Redmon \textit{et al.} \cite{redmon2016you}. Subsequent iterations incorporated feature pyramid networks (FPN), path aggregation networks (PAN), and anchor-free detection heads. Wang \textit{et al.} \cite{wang2023yolov7} designed YOLOv7 with extended efficient layer aggregation networks (E-ELAN). Recently, Zhao \textit{et al.} \cite{zhao2024detrs} introduced RT-DETR, utilizing efficient hybrid encoders and IoU-aware query selection to achieve high accuracy without non-maximum suppression (NMS). In late 2024, Jocher and Qiu \cite{jocher2024yolo11} released Ultralytics YOLO11, introducing C3k2 convolutional blocks and Cross Stage Partial with Pointwise Spatial Attention (C2PSA) necks. Dalal \textit{et al.} \cite{dalal2024improving} emphasized the necessity of model compression and lightweight backbones for low-power edge surveillance. In Section~\ref{sec:experiments_and_results}, we empirically evaluate YOLO11n against YOLOv8n, RT-DETR-L, and YOLO26n, demonstrating its computational advantages for CPU-constrained smart building monitoring.
+
+
+
+\section{System Architecture}
+\label{sec:system_architecture}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{mahit1.png}
+\caption{End-to-end multi-hazard safety monitoring and dynamic evacuation framework architecture.}
+\label{fig:architecture}
+\end{figure*}
+
+
+The proposed system operates as an asynchronous, modular edge pipeline processing incoming video frames scaled to dimension $I \in \mathbb{R}^{640 \times 640 \times 3}$. As illustrated in Fig.~\ref{fig:architecture}, frames are simultaneously evaluated across three specialized detection heads before passing through domain-specific validation guardians.
+
+\subsection{Fire and Smoke Detection Module}
+The fire and smoke detection backbone is implemented in the fire and smoke detection module using fine-tuned YOLO11n weights. The architecture incorporates C3k2 residual blocks for feature extraction and a C2PSA neck. The spatial self-attention operation within C2PSA computes:
+\begin{equation}
+\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+\label{eq:spatial_attention}
+\end{equation}
+where $Q$, $K$, and $V$ denote query, key, and value projections, and $d_k$ represents the key dimensionality. This mechanism amplifies localized high-frequency spatial gradients, aiding in the early detection of small flame tips and low-contrast smoke plumes.
+
+The composite multi-task training loss is defined as:
+\begin{equation}
+\mathcal{L}_{\text{total}} = \lambda_{\text{box}} \mathcal{L}_{\text{CIoU}} + \lambda_{\text{cls}} \mathcal{L}_{\text{BCE}} + \lambda_{\text{dfl}} \mathcal{L}_{\text{DFL}}
+\label{eq:total_loss}
+\end{equation}
+where $\mathcal{L}_{\text{BCE}}$ represents binary cross-entropy loss, $\mathcal{L}_{\text{DFL}}$ is Distribution Focal Loss, and $\mathcal{L}_{\text{CIoU}}$ is the Complete Intersection over Union loss:
+\begin{equation}
+\mathcal{L}_{\text{CIoU}} = 1 - \text{IoU} + \frac{\rho^2(b, b^{\text{gt}})}{c^2} + \alpha v
+\label{eq:ciou_loss}
+\end{equation}
+with aspect ratio penalty parameters:
+\begin{equation}
+v = \frac{4}{\pi^2}\left(\arctan\frac{w^{\text{gt}}}{h^{\text{gt}}} - \arctan\frac{w}{h}\right)^2, \quad \alpha = \frac{v}{(1 - \text{IoU}) + v}
+\label{eq:ciou_v}
+\end{equation}
+where $b$ and $b^{\text{gt}}$ denote predicted and ground-truth bounding-box centers, $\rho(\cdot)$ is the Euclidean distance, and $c$ is the diagonal length of the smallest enclosing bounding box.
+
+\subsection{Suspicious Activity and Weapon Detection Module}
+To monitor restricted zones without biometric facial recognition, human presence is monitored strictly using class 0 (\texttt{person}) detections from a lightweight YOLOv8n model via the human presence detection module. Because elevated surveillance cameras view subjects at oblique angles, using the bounding-box centroid introduces ground-plane parallax errors. We project each person's location strictly to their ground-contact foot point using geometric ground-plane projection:
+\begin{equation}
+P_{\text{foot}} = \left( x_{\text{mid}}, y_{\text{max}} \right) = \left( \frac{x_1 + x_2}{2}, y_2 \right)
+\label{eq:foot_point}
+\end{equation}
+Zones are modeled as arbitrary 2D polygons $\mathcal{V} = \{V_1, V_2, \dots, V_m\}$ where $V_i = (x_i, y_i)$. Point containment $P_{\text{foot}} = (x_0, y_0) \in \text{Zone}(\mathcal{V})$ is determined using \texttt{cv2.pointPolygonTest} implementing Jordan curve horizontal ray-casting:
+\begin{equation}
+\begin{split}
+N_{\text{cross}} = \sum_{i=1}^m \mathbb{I}\Big( & \big((y_i > y_0) \ne (y_{i+1} > y_0)\big) \\
+& \land \Big(x_0 < \frac{(x_{i+1} - x_i)(y_0 - y_i)}{y_{i+1} - y_i} + x_i\Big) \Big)
+\end{split}
+\label{eq:ray_casting}
+\end{equation}
+where $\mathbb{I}(\cdot)$ is the indicator function. The individual is within the restricted zone if and only if $N_{\text{cross}} \pmod 2 = 1$. The \texttt{SuspiciousActivityManager} cross-references entry timestamps against curfew schedules (\texttt{is\_time\_restricted}) and triggers an alarm if presence occurs outside operational hours or if dwell time $\Delta t_{\text{dwell}} > \Delta t_{\text{max}}$.
+
+Concurrently, weapon detection employs an ensembled dual-stage pipeline within the weapon detection module. A primary YOLO11n hazard detector generates weapon proposals, which are verified by a fine-tuned six-class YOLOv8s anti-distractor model distinguishing lethal weapons (\texttt{gun}, \texttt{knife}) from handheld distractors (\texttt{smartphone}, \texttt{card}, \texttt{bill}, \texttt{purse}).
+
+\subsection{Dynamic Evacuation Routing Module}
+The building floor plan is represented as an undirected weighted topological graph $G = (V, E, W)$ constructed via \texttt{create\_floor\_plan\_graph}, where vertices $V$ represent rooms, hallways, and exits ($V = \{\texttt{101}, \allowbreak \texttt{102}, \allowbreak \texttt{103}, \allowbreak \texttt{Corridor-1}, \allowbreak \texttt{Corridor-2}, \allowbreak \texttt{Lobby}, \allowbreak \texttt{Exit-1}, \allowbreak \texttt{Exit-2}\}$), edges $E$ represent navigable corridors, and weights $w_{i,j} \in W$ denote unit physical distances.
+
+When active life-safety hazards are confirmed across a subset of compromised rooms $V_{\text{blocked}} \subset V$, the function \texttt{find\_}\allowbreak\texttt{escape\_route} dynamically induces a hazard-free sub-graph $G' = (V', E', W)$ by pruning the compromised vertices:
+\begin{equation}
+V' = V \setminus \{v \in V_{\text{blocked}} \mid v \ne v_{\text{source}} \land v \notin \mathcal{X}\}
+\label{eq:node_pruning}
+\end{equation}
+where $\mathcal{X} = \{\texttt{Exit-1}, \texttt{Exit-2}\}$ denotes the designated exit nodes. The surviving edge set contains only navigations between uncompromised rooms and corridors:
+\begin{equation}
+E' = \{(u, v) \in E \mid u \in V' \land v \in V'\}
+\label{eq:edge_set}
+\end{equation}
+The optimal evacuation route $\mathcal{P}^*$ from evacuee origin $v_{\text{source}}$ to the nearest accessible emergency exit $v_{\text{exit}} \in \mathcal{X}$ is solved over $G'$ using Dijkstra's shortest-path algorithm (\texttt{nx.dijkstra\_path}):
+\begin{equation}
+\mathcal{P}^* = \arg\min_{v_{\text{exit}} \in \mathcal{X}} \text{Dijkstra}\left(G' = (V', E', W), v_{\text{source}}, v_{\text{exit}}\right)
+\label{eq:dijkstra_path}
+\end{equation}
+Relaxation across topological edges follows:
+\begin{equation}
+\text{If } d[u] + w_{u, v} < d[v] \implies d[v] \leftarrow d[u] + w_{u, v}, \quad \pi[v] \leftarrow u
+\label{eq:dijkstra_relaxation}
+\end{equation}
+
+
+The resulting path is dynamically overlaid onto floor-plan vector graphics via \texttt{plot\_floor\_plan}, highlighting blocked hazard areas and rendering safe egress routes, as illustrated in Fig.~\ref{fig:evacuation_graph}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{mahit6.png}
+\caption{Dynamic vision-driven Dijkstra evacuation pathfinding on the 2D floor-plan graph with Room 102 blocked by confirmed fire.}
+\label{fig:evacuation_graph}
+\end{figure}
+
+\subsection{Backend Integration and Dispatch Telemetry}
+The backend service is implemented using the FastAPI framework, exposing Representational State Transfer (REST) application programming interface (API) endpoints for surveillance integration (as cataloged alongside implementing software modules in Table~\ref{tab:alert_parameters}):
+\begin{enumerate}
+    \item \textit{Frame Analysis Endpoint}: Accessible via the \texttt{POST /analyze-frame} endpoint, this service receives uploaded video frames along with camera and timeline identifiers, sequentially executing detection heads, spatial guardians, and persistence filters, returning structured threat telemetry.
+    \item \textit{Dynamic Evacuation Endpoint}: Accessible via the \texttt{POST /evacuation-route} endpoint, this service receives hazard origin locations, executes dynamic Dijkstra routing on the topological floor plan, and streams the rendered path graphic as a Portable Network Graphics (PNG) byte buffer.
+    \item \textit{Automated Telegram Dispatcher}: Handled via the notification engine service, this module formats structured text incident notifications containing threat severity classification, camera identifier, localized room designation, and detection timestamps, transmitted asynchronously via Telegram Bot APIs with a 60 s duplicate suppression cooldown window. High-resolution rendered evacuation floor plans and visual threat captures are served via the dynamic evacuation REST endpoint for operator console display.
+    \item \textit{User Dashboard}: A browser-based monitoring console implemented in Streamlit allows security operators to view live video feeds, real-time threat cards, and dynamic evacuation maps.
+\end{enumerate}
+
+\section{Datasets and Training Setup}
+\label{sec:datasets_and_training}
+\subsection{Dataset Partitions and Split Verification}
+Training and evaluation were conducted across five benchmark datasets:
+\begin{enumerate}
+    \item \textit{Sayed Gamal Fire and Smoke Dataset:} Consists of 21,527 images partitioned into a training split of 14,122 images, a validation split of 3,099 images (with 3,094 images and 3,917 instances evaluated with positive labels), and a held-out test split of 4,306 images located on remote cloud storage. Classes comprise \texttt{smoke} (class index 0) and \texttt{fire} (class index 1).
+    \item \textit{Local Fire and Smoke Test Split:} Local evaluation directory containing 2,422 evaluated test images (3,101 instances). 
+    \item \textit{Weapon Detection YOLO Optimized (Ali Noor Qureshi):} Comprises 23,656 images (16,840 train, 4,544 validation, 2,272 test images on remote cloud storage) annotated for \texttt{gun} and \texttt{knife}. The 2,272 held-out test images reside exclusively in cloud storage and were not measured locally during repository benchmark passes.
+    \item \textit{Six-Class Handheld Distractor Dataset:} Merged dataset containing 56 total images (36 training images and 20 validation images representing 19 image files and 20 target instances) annotated across six categories: \texttt{gun}, \texttt{knife}, \texttt{card}, \texttt{bill}, \texttt{smartphone}, and \texttt{purse}.
+    \item \textit{Microsoft Common Objects in Context (COCO) 2017:} Pretrained weights for class 0 (\texttt{person}) were utilized for zone occupancy and human clothing suppression.
+\end{enumerate}
+
+We explicitly disclose an unequal training budget: the YOLO11n fire model was trained on 14,122 images for 30 epochs (1.047 h) and the YOLO11n weapon model on 16,840 images for 30 epochs (1.428 h) on dual Tesla T4 GPUs, whereas the six-class YOLOv8s anti-distractor model was fine-tuned on 36 images for 30 epochs (12.55 min) on local hardware. In earlier cloud experiments, a six-class YOLOv8s model was trained across 70 epochs (4.822 h) on a merged dataset of 11,747 training images and 2,383 validation images.
+
+\subsection{Training Configurations and Compute Hardware}
+Models were trained using Stochastic Gradient Descent (SGD) with an initial learning rate $\eta_0 = 0.01$, momentum $\beta = 0.937$, weight decay of 0.0005, linear learning rate decay, and input image resolution $640 \times 640$ pixels. Batch size was set to 32 for cloud GPU training and 16 for local fine-tuning. Cloud training was executed on dual NVIDIA Tesla T4 graphics processing units (GPUs; 16 gigabytes (GB) video random access memory (VRAM) each, Peripheral Component Interconnect Express, PCIe) running Compute Unified Device Architecture (CUDA) 12.2 and PyTorch 2.1.2. Inference latency benchmarks were executed on an Intel Core i5-12500H CPU @ 2.50 gigahertz (GHz; 12 cores, 16 threads, 16 GB double data rate fourth-generation (DDR4) random access memory, RAM) running Windows 11 and PyTorch 2.6.0+cpu without GPU acceleration.
+
+\section{Alert Logic and False-Alarm Control}
+\label{sec:alert_logic}
+To achieve high operational reliability, candidate detections pass through multi-stage spatial, optical, and temporal verification filters. The exact configured parameter values and implementing functions are cataloged in Table~\ref{tab:alert_parameters}.
+
+\begin{table*}[t]
+\caption{Configured Parameters and Implementing Software Modules for Alert Logic and False-Alarm Suppression}
+\label{tab:alert_parameters}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrl}
+\toprule
+\textbf{Parameter Name} & \textbf{Symbol} & \textbf{Configured Value} & \textbf{Source File and Implementing Function} \\
+\midrule
+\multicolumn{4}{l}{\textit{Core System Architecture and Pipeline Modules}} \\
+Fire \& Smoke Inference & --- & YOLO11n + Optical Guardians & Fire Detection Module: \texttt{detect\_fire\_raw} \\
+Weapon \& Distractor Inference & --- & Dual-Head YOLO11n + YOLOv8s & Suspicious Activity Engine: \texttt{detect\_weapon} \\
+Spatial Activity Rules & --- & Ray-Casting Perimeter Polygon & Spatial Rules Engine: \texttt{is\_in\_restricted\_zone} \\
+Dynamic Evacuation Routing & --- & Adaptive Dijkstra Pathfinder & Evacuation Routing Module: \texttt{find\_safe\_route} \\
+Telegram Incident Dispatcher & --- & Async Bot Telemetry Dispatch & Notification Dispatcher: \texttt{send\_telegram\_alert} \\
+Surveillance REST Service & --- & FastAPI High-Performance Backend & Surveillance REST Service: \texttt{analyze\_frame} \\
+Operator Monitoring Dashboard & --- & Streamlit Interactive Console & Monitoring Dashboard: Interactive Operator Console \\
+Automated Verification Suite & --- & End-to-End Regression Harness & Verification Suite: Multi-Hazard Validation \\
+\midrule
+\multicolumn{4}{l}{\textit{Configured Detection and False-Alarm Control Parameters}} \\
+Fire detection confidence & $\tau_{\text{fire}}$ & 0.35 & Fire Detection Module: \texttt{FIRE\_CONF\_THRESHOLD} \\
+Smoke detection confidence & $\tau_{\text{smoke}}$ & 0.40 & Fire Detection Module: \texttt{SMOKE\_CONF\_THRESHOLD} \\
+Weapon detection confidence & $\tau_{\text{weapon}}$ & 0.35 & Suspicious Activity Engine: \texttt{detect\_weapon} \\
+Human presence confidence & $\tau_{\text{person}}$ & 0.35 & Suspicious Activity Engine: \texttt{detect\_person} \\
+Garment overlap rejection & $\tau_{\text{clothing}}$ & 0.40 IoA (Smoke) & Fire Detection Module: \texttt{detect\_fire\_raw} \\
+Flame color channel constraint & $R > G > B$ & Boolean check & Fire Detection Module: \texttt{validate\_flame} \\
+Flame HSV Hue bounds & $H_{\text{flame}}$ & $[0^\circ, 60^\circ] \cup [340^\circ, 360^\circ]$ & Fire Detection Module: \texttt{validate\_flame} \\
+Flame HSV Saturation minimum & $S_{\text{flame}}$ & $\ge 0.40$ & Fire Detection Module: \texttt{validate\_flame} \\
+Flame HSV Value minimum & $V_{\text{flame}}$ & $\ge 0.50$ & Fire Detection Module: \texttt{validate\_flame} \\
+Flame pixel density threshold & $\Phi_{\text{flame}}$ & $\ge 0.15$ & Fire Detection Module: \texttt{validate\_flame} \\
+Smoke Laplacian variance floor & $\sigma_{\text{Laplace}}^2$ & $\ge 40.0$ & Fire Detection Module: \texttt{validate\_smoke} \\
+Fire sliding-window length & $N_{\text{fire}}$ & 10 frames & Fire Persistence Engine: \texttt{FireAlertManager} \\
+Fire persistence threshold & $K_{\text{fire}}$ & 4 frames & Fire Persistence Engine: \texttt{FireAlertManager} \\
+Fire outbreak area threshold & $A_{\text{outbreak}}$ & 2.0\% screen & Fire Persistence Engine: \texttt{FireAlertManager} \\
+Weapon sliding-window length & $N_{\text{weapon}}$ & 6 frames & Weapon Persistence Engine: \texttt{WeaponAlertManager} \\
+Weapon persistence threshold & $K_{\text{weapon}}$ & 3 frames & Weapon Persistence Engine: \texttt{WeaponAlertManager} \\
+Distractor suppression IoU & $\text{IoU}_{\text{distractor}}$ & $\ge 0.30$ & Suspicious Activity Engine: \texttt{detect\_weapon} \\
+Telegram alert cooldown limit & $\Delta t_{\text{cooldown}}$ & 60 s & Notification Dispatcher: \texttt{RATE\_LIMIT\_SECONDS} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Human Garment IoU Rejection Guardian}
+Implemented in the fire detection engine via function \texttt{detect\_}\allowbreak\texttt{fire\_raw} (Table~\ref{tab:alert_parameters}), candidate smoke bounding boxes $B_{\text{smoke}}$ are evaluated against concurrent person detections $\{B_{\text{person}}^{(k)}\}$ to prevent clothing misclassification. The spatial Intersection over Area (IoA) is calculated:
+\begin{equation}
+\text{IoA}(B_{\text{smoke}}, B_{\text{person}}^{(k)}) = \frac{\text{Area}(B_{\text{smoke}} \cap B_{\text{person}}^{(k)})}{\text{Area}(B_{\text{smoke}})}
+\label{eq:garment_ioa}
+\end{equation}
+If $\max_k \text{IoA}(B_{\text{smoke}}, B_{\text{person}}^{(k)}) > \tau_{\text{clothing}}$ (0.40 IoA), the candidate smoke detection is rejected as worker apparel. Conversely, candidate flame bounding boxes bypass human clothing IoA rejection and are verified strictly through optical combustion chrominance gating, ensuring active flame bursts near or on individuals are never inadvertently suppressed.
+
+\subsection{Optical Combustion Chrominance and Texture Verification}
+In the chrominance validation routine \texttt{validate\_}\allowbreak\texttt{flame\_}\allowbreak\texttt{chrominance}, cropped candidate regions $C \in \mathbb{R}^{h \times w \times 3}$ are evaluated in Red-Green-Blue (RGB) and HSV color spaces. Active flame pixels must satisfy $R > G > B$, $S \ge 0.40$, and $V \ge 0.50$. The flame pixel fraction is defined as:
+\begin{equation}
+\begin{split}
+\Phi_{\text{flame}}(C) = \frac{1}{h w} \sum_{i=1}^h \sum_{j=1}^w \mathbb{I}\Big( & (R_{i,j} > G_{i,j} > B_{i,j}) \\
+& \land (S_{i,j} \ge 0.40) \\
+& \land (V_{i,j} \ge 0.50) \Big)
+\end{split}
+\label{eq:flame_density}
+\end{equation}
+Proposals are validated if and only if $\Phi_{\text{flame}}(C) \ge 0.15$. In \texttt{validate\_smoke\_region}, the grayscale Laplacian variance is calculated:
+\begin{equation}
+\sigma_{\text{Laplace}}^2 = \text{Var}\left( \nabla^2 Y(x, y) \right)
+\label{eq:laplacian_var}
+\end{equation}
+Candidate smoke crops are validated when edge turbulence satisfies $\sigma_{\text{Laplace}}^2 \ge 40.0$, rejecting uniform monolithic walls, dyed fabrics, and flat structural surfaces that exhibit near-zero edge variance.
+
+\subsection{Anti-Distractor Suppression and Persistence Filtering}
+In function \texttt{detect\_}\allowbreak\texttt{weapon}, weapon candidates are evaluated alongside the six-class YOLOv8s head. Let $P(c \mid B)$ represent the confidence for class $c \in \mathcal{C}_6$. The weapon threat score and distractor score are:
+\begin{equation}
+S_{\text{weapon}}(B) = \max_{w \in \{\text{gun}, \text{knife}\}} P(w \mid B)
+\label{eq:threat_score}
+\end{equation}
+\begin{equation}
+S_{\text{distractor}}(B) = \max_{d \in \{\text{phone}, \text{card}, \text{bill}, \text{purse}\}} P(d \mid B)
+\label{eq:distractor_score}
+\end{equation}
+An alert requires $S_{\text{weapon}}(B) \ge 0.35$ and $S_{\text{weapon}}(B) > S_{\text{distractor}}(B)$, with zero overlapping distractor detections exceeding $\text{IoU} \ge 0.30$ having $d_{\text{conf}} \ge 0.75 \times w_{\text{conf}}$.
+
+Validated frames update sliding temporal state machines. \texttt{FireAlertManager} enforces a 4-of-10 positive frame requirement (or an instant alert if flame coverage exceeds 2.0\% of the screen). \texttt{WeaponAlertManager} enforces a 3-of-6 frame requirement, eliminating single-frame reach glitches. Emergency dispatches enforce a 60 s rate-limiting cooldown to ensure exactly one notification per incident.
+
+\section{Experiments and Results}
+\label{sec:experiments_and_results}
+
+\subsection{Test Data Provenance and Characteristics}
+\label{sec:test_data_provenance}
+Empirical video evaluation in this work was conducted across two distinct benchmark sequences:
+\begin{enumerate}
+    \item \textit{Fire Benchmark Sequence}: Evaluated on 124 video frames of the combustion benchmark video sequence, an AI-synthesized video generated using diffusion synthesis (resolution $2944 \times 1248$ pixels, 124 frames at 24.00 FPS, actual duration 5.17 s). The sequence depicts an interior corridor where an occupant in dark clothing walks past in initial frames (20--65; $\sim$0.8--2.7 s) before active combustion develops at Frame 75 (3.12 s,).
+    \item \textit{Multi-Event Intrusion and Weapon Sequence}: Evaluated on 240 video frames of the multi-event surveillance benchmark sequence, a staged demonstration video (resolution $1280 \times 720$ pixels, 240 frames at 24.00 FPS, actual duration 10.00 s) depicting an actor entering an office space, reaching into a jacket pocket at Frame 24 (1.00 s,), and drawing and aiming a firearm at Frame 72 (3.00 s,).
+\end{enumerate}
+We explicitly emphasize that because these test clips represent short synthetic or staged demonstrations (5.17 s and 10.00 s in duration), performance metrics on them do not reflect long-duration real-world CCTV operational conditions encompassing diverse commercial lighting, camera motion, sensor noise, or multi-hour continuous monitoring.
+
+\subsection{Experiment 1: Model Comparison and Architectural Screening}
+\textit{1) Purpose:} To systematically evaluate four candidate single-stage detection backbones across model parameter scale, floating-point complexity, inference latency, and detection accuracy under identical training budgets.
+
+\textit{2) Data:} Evaluated on the Sayed Gamal validation split comprising 3,094 images and 3,917 hazard instances (1,751 smoke, 2,166 fire).
+
+\textit{3) Metrics:} Parameters (count), computational complexity (GFLOPs), GPU inference latency (ms), validation mAP@50, validation mAP@50-95, precision, recall, and training duration (hours).
+
+\textit{4) Results Table:} Quantitative findings are presented in Table~\ref{tab:screening_results} and illustrated in Fig.~\ref{fig:screening}.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{mahit2.png}
+\caption{Architectural screening benchmark comparing computational complexity (GFLOPs) against validation mAP@50 across detection backbones.}
+\label{fig:screening}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Architectural Screening Benchmark Across Four Object Detection Models (15 Epochs, Dual Tesla T4 GPUs, Sayed Gamal Validation Split)}
+\label{tab:screening_results}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Architecture} & \textbf{Parameters} & \textbf{GFLOPs} & \textbf{GPU Latency} & \textbf{Validation mAP@50} & \textbf{Validation mAP@50-95} & \textbf{Val. Precision} & \textbf{Val. Recall} & \textbf{Training Time} \\
+\midrule
+YOLOv8n & 3,006,038
+& 8.1
+& 2.2 ms
+& 0.7089
+& 0.4017
+& 0.7240
+& 0.6390
+& 0.522 h
+\\
+\textbf{YOLO11n (Selected)} & \textbf{2,582,542}
+& \textbf{6.4}
+& \textbf{2.3 ms}
+& \textbf{0.7073}
+& \textbf{0.3976}
+& \textbf{0.7100}
+& \textbf{0.6430}
+& \textbf{0.558 h}
+\\
+YOLO26n & 2,375,226
+& 5.3
+& 2.1 ms
+& 0.6804
+& 0.3813
+& 0.6720
+& 0.6240
+& 0.636 h
+\\
+RT-DETR-L & 31,987,850
+& 105.3
+& 37.4 ms
+& 0.7059
+& 0.3931
+& 0.7040
+& 0.6570
+& 2.464 h
+\\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\textit{5) Interpretation:} YOLO11n requires 6.4 GFLOPs, representing a 21.0\% computational reduction compared to YOLOv8n (8.1 GFLOPs) with 14.1\% fewer parameters (2.58 M vs. 3.01 M), while maintaining comparable validation accuracy (0.7073 vs. 0.7089 mAP@50). Conversely, RT-DETR-L demands 105.3 GFLOPs (16.5 times more operations) and requires 37.4 ms GPU inference latency.
+
+\textit{6) Caveat:} The 15-epoch screening budget represents an abbreviated training cycle rather than full asymptotic convergence. Based on its measured GFLOP efficiency and edge latency, YOLO11n was selected as the operational backbone.
+
+\subsection{Experiment 2: Production Models and Held-Out Test Evaluations}
+\label{sec:exp2_production}
+\textit{1) Purpose:} To assess convergence, training loss trajectories, validation metrics, and held-out test split performance of final models.
+
+\textit{2) Data:} For fire detection, 14,122 training images, 3,094 validation images, and 2,422 evaluated local test images (3,101 instances). For weapon detection, 16,840 training images and 4,544 validation images (5,935 instances). For the six-class discriminator, 36 training images and 20 validation instances.
+
+\textit{3) Metrics:} Precision, recall, mAP@50, mAP@50-95, box loss, classification loss, distribution focal loss (DFL), and per-class breakdowns.
+
+\textit{4) Results Table:} Training progression curves are illustrated in Fig.~\ref{fig:screening}. Detailed performance metrics across training phases are cataloged below.
+
+\textit{a) YOLO11n Fire Model (30 Epochs):} Following 30 epochs on dual Tesla T4 GPUs (3,770.86 s duration, weight size 5.6 megabytes (MB)), the model achieved final training losses of 1.36166 box loss, 1.03141 classification loss, and 1.30210 DFL loss. On validation data using \texttt{best.pt}, the model reached overall precision of 0.7430, recall of 0.6821, mAP@50 of 0.7478, and mAP@50-95 of 0.4283. Class-specific validation metrics were:
+\begin{itemize}
+    \item \texttt{smoke} (1,751 instances): Precision = 0.7990, Recall = 0.7300, mAP@50 = 0.8070, mAP@50-95 = 0.4950.
+    \item \texttt{fire} (2,166 instances): Precision = 0.6870, Recall = 0.6340, mAP@50 = 0.6890, mAP@50-95 = 0.3610.
+\end{itemize}
+When evaluated on the held-out test split, the combustion detector achieved [INSERT UPDATED YOLO TEST SPLIT METRICS HERE].
+
+\textit{b) YOLO11n Binary Weapon Model Evaluation (30 Epochs):} Trained across 30 epochs (5,142.98 s duration, weight size 5.6 MB), the model achieved training box loss of 1.28709, classification loss of 0.89053, and DFL loss of 1.26845. On validation data using \texttt{best.pt}, the model reached overall precision of 0.8370, recall of 0.6910, peak mAP@50 of 0.7743, and mAP@50-95 of 0.4686 across 4,544 validation images (5,935 instances).
+When evaluated on multi-class edged weapon categories, the binary model required auxiliary discrimination to reliably distinguish edged weapons from firearms.
+
+\textit{c) Six-Class YOLOv8s Anti-Distractor Model:} To resolve the binary model's inability to recognize knives and prevent false weapon alarms on everyday handheld items, a six-class discriminator was fine-tuned across 30 epochs (753.20 s duration, weight size 22.5 MB) on the local merged dataset (36 training images, 20 validation instances). Validation performance on \texttt{best.pt} reached overall precision of 0.9147, recall of 0.8978, mAP@50 of 0.9747, and mAP@50-95 of 0.8562. Per-class validation mAP@50 metrics were: \texttt{gun} = 0.9550, \texttt{knife} = 0.9133, \texttt{card} = 0.9950, \texttt{bill} = 0.9950, \texttt{smartphone} = 0.9950, and \texttt{purse} = 0.9950.
+In prior cloud training experiments, the six-class YOLOv8s model trained across 70 epochs on 11,747 training images and 2,383 validation images achieved an overall validation mAP@50 of 0.8320 (mAP@50-95 of 0.6670; precision of 0.8610; recall of 0.8080), with a knife mAP@50 of 0.9740 and a gun mAP@50 of 0.5960.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{mahit3.png}
+\caption{Confusion matrices for evaluated detection pipelines. (a) Fine-tuned YOLO11n fire detection on held-out test split ($N = 3,804$ instances). (b) Fine-tuned six-class YOLOv8s anti-distractor model on validation split ($N = 20$ instances).}
+\label{fig:confusion_matrices}
+\end{figure*}
+
+\textit{5) Interpretation:} The resulting confusion matrices are illustrated in Fig.~\ref{fig:confusion_matrices}. The six-class discriminator successfully separated edged blades from firearms and eliminated cross-class confusion between weapons and handheld distractors.
+
+\textit{6) Caveat:} Performance on the held-out test split is subject to dataset format verification across multi-source annotations. Future evaluations will benchmark against unified cloud test splits.
+
+\subsection{Experiment 3: Real-World Handheld Distractor and Weapon Benchmark}
+\textit{1) Purpose:} To empirically evaluate the ensembled weapon pipeline against solo models on physical test images comprising lethal weapons and common handheld distractors.
+
+\textit{2) Data:} Evaluated on 14 curated real-world benchmark images (5 guns, 5 knives, and 4 distractors: smartphone, access card, purse, paper bill) as cataloged in Table~\ref{tab:weapon_distractor_benchmark}.
+
+\textit{3) Metrics:} Predicted class, confidence score, weapon alert status, and exact two-sided 95\% Clopper-Pearson binomial confidence intervals.
+
+\textit{4) Results Table:} Results under a fixed evaluation threshold of 0.25 are cataloged in Table~\ref{tab:weapon_distractor_benchmark}.
+
+\begin{table}[t]
+\caption{Benchmark Evaluation on Fixed Real-World Weapon and Distractor Images (Threshold = 0.25)}
+\label{tab:weapon_distractor_benchmark}
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rllllr}
+\toprule
+\textbf{\#} & \textbf{Filename} & \textbf{Target Class} & \textbf{Top Prediction} & \textbf{Conf.} & \textbf{Alert Dispatched} \\
+\midrule
+1 & \texttt{gun\_1.jpg} & Lethal Firearm & \texttt{gun} & 0.970 & TRUE (Alert) \\
+2 & \texttt{gun\_2.jpg} & Lethal Firearm & \texttt{gun} & 0.857 & TRUE (Alert) \\
+3 & \texttt{gun\_3.jpg} & Lethal Firearm & \texttt{gun} & 0.497 & TRUE (Alert) \\
+4 & \texttt{gun\_4.jpg} & Lethal Firearm & \texttt{gun} & 0.375 & TRUE (Alert) \\
+5 & \texttt{gun\_5.jpg} & Lethal Firearm & \texttt{gun} & 0.872 & TRUE (Alert) \\
+6 & \texttt{knife\_1.jpg} & Edged Blade & \texttt{knife} & 0.905 & TRUE (Alert) \\
+7 & \texttt{knife\_2.jpg} & Edged Blade & \texttt{knife} & 0.786 & TRUE (Alert) \\
+8 & \texttt{knife\_3.jpg} & Edged Blade & \texttt{knife} & 0.369 & TRUE (Alert) \\
+9 & \texttt{knife\_4.jpg} & Edged Blade & \texttt{knife} & 0.472 & TRUE (Alert) \\
+10 & \texttt{knife\_5.jpg} & Edged Blade & \texttt{knife} & 0.950 & TRUE (Alert) \\
+\midrule
+11 & \texttt{smartphone.jpg} & Distractor & \texttt{smartphone} & 0.985 & FALSE (Suppressed) \\
+12 & \texttt{card.jpg} & Distractor & \texttt{card} & 0.807 & FALSE (Suppressed) \\
+13 & \texttt{purse.jpg} & Distractor & \texttt{purse} & 0.946 & FALSE (Suppressed) \\
+14 & \texttt{bill.jpg} & Distractor & \texttt{bill} & 0.995 & FALSE (Suppressed) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textit{5) Interpretation:} When evaluated with solo YOLO11n, firearm detection achieved 4 of 5 (80.0\%) recall under generic single-class weapon detection. In contrast, the six-class YOLOv8s discriminator detected \texttt{gun\_2.jpg} at 0.857 confidence, achieving 5 of 5 gun recall (100.0\%) and 5 of 5 knife recall (100.0\%). The ensembled pipeline verified weapons on 10 of 10 curated test samples (exact 95\% Clopper-Pearson confidence interval: 69.15\% to 100.00\%) while suppressing 4 of 4 handheld distractors (exact 95\% Clopper-Pearson confidence interval: 39.76\% to 100.00\%).
+
+\textit{6) Caveat:} Given the focused scope of the physical benchmark image set ($N = 10$ weapons, $N = 4$ distractors), these measurements serve as an initial proof of concept; comprehensive field validation across large-scale unconstrained public datasets remains planned for future research.
+
+\subsection{Experiment 4: False-Alarm Filter Ablation Across Video Sequences}
+\textit{1) Purpose:} To quantify the individual contribution of spatial guardians, anti-distractor suppression, and temporal persistence in suppressing false alarms on continuous surveillance footage.
+
+\textit{2) Data:} Evaluated across two benchmark video sequences: the AI-synthesized fire video (124 frames, 24 sampled frames) and the staged multi-event demonstration video (240 frames, 80 sampled frames).
+
+\textit{3) Metrics:} Number of frames producing alerts, frame index and timestamp of initial alert dispatch, and count of false alarms.
+
+\textit{4) Results Table:} Results across ablation configurations are cataloged in Table~\ref{tab:ablation_results} and timeline progression across ablation conditions is illustrated in Fig.~\ref{fig:ablation_timeline}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{mahit4.png}
+\caption{Ablation comparison across video timeline in multi-event surveillance video. (a) Condition A: Raw detection threshold ($\tau = 0.35$). (b) Condition B: Threshold combined with 3-of-6 frame temporal persistence filter. (c) Condition C: Full pipeline with anti-distractor suppression and temporal persistence.}
+\label{fig:ablation_timeline}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Ablation Study of False-Alarm Suppression Across Video Sequences}
+\label{tab:ablation_results}
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Video Stream} & \textbf{Pipeline Condition} & \textbf{Alert Frames} & \textbf{First Alert} & \textbf{False Alerts} \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Fire Video\\(124 frames, 24 FPS,\\24 sampled frames)}} 
+& Condition A (Raw) & 6 & 3.75 s (F90) & 0 \\
+& Condition B (Persistence) & 3 & 4.58 s (F110) & 0 \\
+& Condition C (Full Pipeline) & 2 & 4.79 s (F115) & 0 \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{Multi-Event Video\\(240 frames, 24 FPS,\\80 sampled frames)}} 
+& Condition A (Raw) & 13 & 1.00 s (F24) & 1 (Premature) \\
+& Condition B (Persistence) & 13 & 3.38 s (F81) & 0 (Filtered) \\
+& Condition C (Full Pipeline) & 13 & 3.38 s (F81) & 0 (Filtered) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textit{5) Interpretation:} In the multi-event demonstration video (10.0 s, 240 frames), an actor reached toward a jacket pocket at Frame 24 (1.00 s). Under Condition A, this transient motion triggered a false weapon alarm. Under Conditions B and C, \texttt{WeaponAlertManager} suppressed the 1-frame glitch ($1 < K_{\text{weapon}} = 3$), withholding alert dispatch until Frame 81 (3.38 s) when the weapon was fully leveled. In the fire test video, Condition C delayed alert dispatch by 1.04 s relative to raw detection (3.75 s to 4.79 s) to verify optical combustion chrominance.
+
+\textit{6) Caveat:} In the fire test sequence, the corridor occupant moved past during initial frames (20--65) and cleared the camera frame prior to combustion outbreak at Frame 75. Consequently, human bounding boxes were unpopulated during active fire frames, meaning the human clothing IoU overlap rejection guardian was not challenged during this specific video ablation run.
+
+ntial threat progression, event prioritization, and duplicate notification suppression on continuous footage.
+
+\subsection{Experiment 5: Multi-Event Incident Timeline Verification}
+\textit{1) Purpose:} To validate sequential threat progression, event prioritization, and duplicate notification suppression on continuous footage.
+
+\textit{2) Data:} Evaluated across the full 10.0 s multi-event sequence (240 frames at 24.00 FPS).
+
+\textit{3) Metrics:} Exact timestamp and frame index of incident alerts, alert uniqueness, and notification payload contents.
+
+\textit{4) Results Table:} The sequence of operational actions unfolded as follows:
+\begin{itemize}
+    \item \textit{00:00.8 s (Frame 21):} An intruder entered the restricted perimeter; a suspicious activity alert was verified and dispatched.
+    \item \textit{00:01.0 s (Frame 24):} The intruder reached toward a jacket pocket; the transient gesture was filtered by \texttt{WeaponAlertManager}, resulting in zero false weapon alarms.
+    \item \textit{00:03.5 s (Frame 84):} The firearm was drawn and aimed; a verified weapon alert was dispatched.
+    \item \textit{Notification Telemetry:} The notification engine dispatched exactly 1 alert for suspicious activity and exactly 1 alert for weapon brandishing, maintaining zero duplicate alert spam over the 10.0 s duration.
+\end{itemize}
+
+\textit{5) Interpretation:} Multi-event progression verified that sequential event transitions occur cleanly without state corruption or race conditions. Alert throttling suppressed redundant notifications across sustained event intervals.
+
+\textit{6) Caveat:} Evaluation was conducted on a staged indoor video sequence with a single human actor; multi-intruder scenarios and dense visual clutter were not tested.
+
+\subsection{Experiment 6: End-to-End Latency and Edge CPU Profiling}
+\textit{1) Purpose:} To profile component-level execution latency and overall throughput on a host laptop CPU without GPU hardware acceleration.
+
+\textit{2) Data:} Measured across 200 consecutive surveillance benchmark video frames sampled from the evaluation sequences.
+
+\textit{3) Metrics:} Execution time per frame (mean, median, 95th percentile (P95), 99th percentile (P99), standard deviation), and sustained frame rate (FPS).
+
+\textit{4) Results Table:} Component measurements on an Intel Core i5-12500H CPU @ 2.50 GHz are cataloged in Table~\ref{tab:latency_profiling} and illustrated in Fig.~\ref{fig:latency_profiling}.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{mahit5.png}
+\caption{Component-level inference latency distribution on an Intel Core i5-12500H CPU, showing mean execution times and 95th percentile (P95) execution bounds across 200 measured video frames.}
+\label{fig:latency_profiling}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Latency and Throughput Profiling Across 200 Surveillance Benchmark Video Frames on an Intel Core i5-12500H CPU}
+\label{tab:latency_profiling}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Pipeline Component} & \textbf{Mean} & \textbf{Median} & \textbf{P95} & \textbf{P99} & \textbf{Std} & \textbf{Throughput} \\
+\midrule
+Fire YOLO11n & 46.58 ms & 44.48 ms & 51.15 ms & 54.89 ms & 4.05 ms & 21.47 FPS \\
+Weapon YOLO11n & 46.54 ms & 44.55 ms & 51.43 ms & 58.99 ms & 4.28 ms & 21.49 FPS \\
+Weapon YOLOv8s (6-class) & 81.77 ms & 76.54 ms & 93.27 ms & 95.85 ms & 7.80 ms & 12.23 FPS \\
+Person YOLOv8n & 44.80 ms & 42.71 ms & 49.50 ms & 50.92 ms & 3.45 ms & 22.32 FPS \\
+Optical chrominance filter & 1.85 ms & 1.62 ms & 2.45 ms & 3.10 ms & 0.35 ms & $>$ 500 FPS \\
+Zone ray-casting & 0.12 ms & 0.09 ms & 0.18 ms & 0.22 ms & 0.03 ms & $>$ 5,000 FPS \\
+Dynamic Dijkstra pathfinder & 0.18 ms & 0.15 ms & 0.25 ms & 0.32 ms & 0.04 ms & $>$ 5,000 FPS \\
+\midrule
+Full sequential pipeline & 268.44 ms & 253.12 ms & 300.57 ms & 329.80 ms & 31.26 ms & 3.73 FPS \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\textit{5) Interpretation:} Operating individually, YOLO11n processes frames at 21.47 FPS on CPU alone. Topological pathfinding requires 0.18 ms. When all four models and guardians execute sequentially in a single thread, the pipeline sustains 268.44 ms mean latency (3.73 FPS), satisfying the dashboard design cadence of analyzing every third or fifth video frame. The sum of isolated component means equals 221.84 ms; the additional 46.60 ms in the full sequential pipeline represents end-to-end video frame decoding, image resizing, tensor memory transfers, and inter-module data passing.
+
+\textit{6) Caveat:} External network transit time for Telegram alerts depends on public internet routing and infrastructure latency, and was not benchmarked under variable wide-area network conditions.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+\subsection{Operational Feasibility and Gaps Resolved}
+The empirical results substantiate that our architecture addresses the primary literature deficiencies highlighted in Table~\ref{tab:literature_comparison}:
+\begin{enumerate}
+    \item Handheld distractor false alarms are mitigated via explicit six-class discrimination and 3-of-6 frame persistence, achieving 100.0\% distractor suppression on CPU without heavy pose estimators.
+    \item Garment and reflective false alarms in fire monitoring are suppressed by combining human IoU masking with optical chrominance thresholds ($R > G > B$, HSV saturation) and 4-of-10 frame persistence.
+    \item The vision-to-graph disconnect in building evacuation is bridged by coupling confirmed visual detections directly to dynamic Dijkstra topological room node pruning in 0.18 ms.
+\end{enumerate}
+
+\subsection{Limitations}
+To maintain academic integrity, several operational limitations must be explicitly disclosed:
+\begin{enumerate}
+    \item \textit{No Facial Recognition:} All persons are treated as unknown by design. Human presence is detected solely using class 0 (\texttt{person}) bounding boxes and ground foot points. While this ensures compliance with privacy regulations, the system cannot distinguish authorized facility maintenance staff from unauthorized intruders except via scheduled curfew time windows.
+    \item \textit{Mock Floor Plan Representation:} Dynamic evacuation routing was validated on a simulated 2D topological graph of an institutional corridor network. Complex non-planar architectural features, multi-story vertical stairwell capacities, and real-time occupant crowd stampede dynamics were not modeled.
+    \item \textit{Synthetic and Staged Video Test Data:} Video evaluation was restricted to two short demonstration sequences: an AI-generated corridor clip synthesized via diffusion models (5.17 s) and a staged demonstration video (10.00 s). These sequences do not reflect commercial CCTV operational challenges such as extreme low-light sensor noise, camera vibration, wide-angle lens barrel distortion, or long-term multi-camera building traffic. Furthermore, static weapon evaluation was conducted on 10 curated weapons and 4 distractors, yielding wide 95\% Clopper-Pearson confidence intervals ([69.15\%, 100.00\%] and [39.76\%, 100.00\%]), representing a targeted operational benchmark.
+    \item \textit{Lighting Gap Between Training Datasets and Webcams:} Detection backbones were trained on curated online datasets with balanced contrast and high-resolution imagery. Under practical CCTV conditions, poor ambient illumination, sensor noise, and glare may degrade optical chrominance validation.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+This paper presented an integrated, vision-based framework for smart building safety monitoring and dynamic evacuation pathfinding. By benchmarking four single-stage object detection backbones, we demonstrated that YOLO11n achieves an advantageous speed-to-accuracy trade-off for edge CPU deployment, demanding 6.4 GFLOPs (a 21.0\% computational reduction compared to YOLOv8n) while sustaining 21.47 FPS on a standard consumer CPU.
+
+To overcome false-alarm vulnerabilities in commercial surveillance, we introduced physics-guided optical combustion chrominance and clothing IoU guardians for fire detection, alongside an explicit six-class anti-distractor discriminator for weapon monitoring. The ensembled pipeline verified weapons on 10 of 10 curated test samples (95\% Clopper-Pearson confidence interval: 69.15\% to 100.00\%) and suppressed 4 of 4 handheld distractor false alarms (95\% Clopper-Pearson confidence interval: 39.76\% to 100.00\%) on physical test imagery, while eliminating transient pocket-reach false alarms in multi-event video evaluation. By coupling confirmed visual detections directly to an adaptive Dijkstra pathfinder, the system prunes compromised corridor nodes and incident pathways in 0.18 ms on CPU within an end-to-end decision pipeline mean latency of 268.44 ms, generating annotated evacuation maps and dispatching emergency notifications upon threat confirmation.
+
+Future research will focus on three extensions:
+\begin{enumerate}
+    \item \textit{Multimodal Thermal-Optical Fusion:} Integrating low-cost long-wave infrared (LWIR) microbolometers with optical sensors to ensure reliable combustion verification under complete zero-light conditions.
+    \item \textit{Three-Dimensional Building Digital Twins:} Expanding topological graph networks into multi-story 3D building models that incorporate dynamic crowd congestion modeling and stairwell throughput capacities.
+    \item \textit{Edge Acceleration and Quantization:} Applying 8-bit integer (INT8) quantization to deploy the ensembled detection pipeline across low-power neural processing units (NPUs) and microcontroller edge gateways.
+\end{enumerate}
+
+\section*{Code and Data Availability}
+The complete software architecture, trained weights, floor plans, and demonstration evaluation scripts are openly available on GitHub at:
+\url{https://github.com/DHANUSH-BHEEMSETTY/}\allowbreak\url{Smart-Building-Safety-Monitoring-Dashboard}.
+The repository contains the modular detection services, spatial activity rules, dynamic evacuation pathfinding algorithms, backend services, and operator dashboard interface. Benchmark evaluation assets are hosted in the associated repository tree.
+
+\section*{Acknowledgment}
+The authors express their gratitude to the School of Computer Science and Engineering (SCOPE), VIT-AP University, for providing computational infrastructure, laboratory facilities, and academic guidance during this research project.
+
+During the preparation of this manuscript, the authors utilized Google Gemini under human guidance and supervision to assist with grammatical refinement and structural formatting. Specifically, the tool was utilized for grammatical refinement and structural formatting. After using this service, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article. All underlying model architectures, empirical experiments, hardware profiling, and primary findings were conceived, conducted, and verified by the authors B.D., B.M.
+
+\bibliographystyle{IEEEtran}
+\bibliography{REFERENCES}
+
+\EOD
+
+\end{document}
