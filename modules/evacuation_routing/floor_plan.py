@@ -1,6 +1,8 @@
+import io
 import networkx as nx
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import os
 
 def create_floor_plan_graph():
     """
@@ -9,7 +11,7 @@ def create_floor_plan_graph():
     G = nx.Graph()
     
     # Add nodes with specific identifiers matching the building layout
-    nodes = ["101", "102", "103", "Corridor-1", "Corridor-2", "Lobby", "Exit-1", "Exit-3"]
+    nodes = ["101", "102", "103", "Corridor-1", "Corridor-2", "Lobby", "Exit-1", "Exit-2"]
     G.add_nodes_from(nodes)
     
     # Add physical doorways/hallway connections
@@ -21,8 +23,8 @@ def create_floor_plan_graph():
         ("Corridor-1", "Exit-1"),
         ("Corridor-1", "Lobby"),
         ("Corridor-2", "Lobby"),
-        ("Lobby", "Exit-3"),
-        ("Corridor-2", "Exit-3")
+        ("Lobby", "Exit-2"),
+        ("Corridor-2", "Exit-2")
     ]
     # Add weighted distances
     weighted_edges = [(u, v, {"distance": 1}) for u, v in edges]
@@ -37,7 +39,7 @@ def find_escape_route(graph, fire_origin_room, blocked_rooms=None):
     if blocked_rooms is None:
         blocked_rooms = []
         
-    exits = ["Exit-3", "Exit-1"]
+    exits = ["Exit-2", "Exit-1"]
     safe_graph = graph.copy()
     
     # Remove blocked rooms so they cannot be traversed
@@ -60,7 +62,7 @@ def find_escape_route(graph, fire_origin_room, blocked_rooms=None):
             
     return best_path
 
-def plot_floor_plan(graph, fire_origin_room, path, filename="evacuation_route.png"):
+def plot_floor_plan(graph, fire_origin_room, path, filename=None):
     """
     Generates a high-tech dark theme floor plan diagram matching the command-center UI.
     """
@@ -76,7 +78,7 @@ def plot_floor_plan(graph, fire_origin_room, path, filename="evacuation_route.pn
         "Corridor-2": (0.72, 0.45),
         "Lobby": (0.5, 0.45),
         "Exit-1": (0.15, 0.15),
-        "Exit-3": (0.85, 0.15)
+        "Exit-2": (0.85, 0.15)
     }
     
     # Draw dark hallway structural connections
@@ -111,7 +113,7 @@ def plot_floor_plan(graph, fire_origin_room, path, filename="evacuation_route.pn
                                edgecolors='#FCA5A5', linewidths=2.5)
         
     # Draw exit markers
-    for exit_n in ["Exit-1", "Exit-3"]:
+    for exit_n in ["Exit-1", "Exit-2"]:
         if exit_n in graph:
             border_col = '#34D399' if (path and exit_n in path) else '#64748B'
             fill_col = '#047857' if (path and exit_n in path) else '#1E293B'
@@ -141,8 +143,9 @@ def plot_floor_plan(graph, fire_origin_room, path, filename="evacuation_route.pn
     
     ax.axis('off')
     plt.tight_layout()
-    
-    save_path = os.path.abspath(os.path.join(os.path.dirname(__file__), filename))
-    plt.savefig(save_path, dpi=150, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')
+
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', dpi=150, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')
     plt.close(fig)
-    return save_path
+    buf.seek(0)
+    return buf

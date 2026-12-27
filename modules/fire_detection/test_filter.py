@@ -12,8 +12,8 @@ def simulate_detections(scenario_name, frames_detections):
     print(f"🔬 SCENARIO: {scenario_name}")
     print(f"=======================================================")
     
-    # Active production settings: 6-frame window, 3-frame threshold, 2.0% area threshold
-    alert_manager = FireAlertManager(history_size=6, alert_threshold=3, area_threshold_pct=2.0)
+    # Production settings — must stay in sync with inference.py _global_alert_manager
+    alert_manager = FireAlertManager(history_size=10, alert_threshold=4, area_threshold_pct=2.0)
     frame_shape = (1080, 1920) # 1080p frame
     
     for i, frame_det in enumerate(frames_detections):

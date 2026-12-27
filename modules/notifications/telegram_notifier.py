@@ -33,7 +33,7 @@ def get_telegram_credentials():
     return token.strip(), chat_id.strip()
 
 
-def send_telegram_alert(alert_type: str, location: str, details: str = None, confidence: float = None, force: bool = False):
+def send_telegram_alert(alert_type: str, location: str, details: str = None, confidence: float = None, force: bool = False, timeline: str = None):
     """
     Sends a structured Telegram security alert with a 60-second duplicate suppression window.
     
@@ -43,11 +43,21 @@ def send_telegram_alert(alert_type: str, location: str, details: str = None, con
       - details: optional descriptive string
       - confidence: optional model confidence score
       - force: if True, bypasses the 60-second rate limiter (for standalone tests)
+      - timeline: optional video footage timeline string (e.g. "00:03.4 (Frame 81)")
       
     Returns: (success: bool, status_message: str)
     """
     now = time.time()
-    key = (alert_type.lower().strip(), str(location).strip())
+    # Normalize key to prevent duplicate alerts from minor formatting differences (e.g. "Zone 102" vs "102")
+    norm_loc = str(location).lower().replace("zone", "").strip()
+    norm_type = alert_type.lower().strip()
+    if norm_type in ("weapon", "weapon_detected"):
+        norm_type = "weapon"
+    elif norm_type in ("suspicious", "suspicious_activity"):
+        norm_type = "suspicious"
+    elif norm_type in ("fire", "smoke"):
+        norm_type = "fire"
+    key = (norm_type, norm_loc)
 
     # 60-second rate limit check
     if not force and key in _alert_history:
@@ -60,6 +70,7 @@ def send_telegram_alert(alert_type: str, location: str, details: str = None, con
 
     token, chat_id = get_telegram_credentials()
     current_time_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    time_display = f"{current_time_str} | Timeline: {timeline}" if timeline else current_time_str
 
     # Format structured message
     alert_lower = alert_type.lower().strip()
@@ -68,7 +79,7 @@ def send_telegram_alert(alert_type: str, location: str, details: str = None, con
         msg_lines = [
             header,
             f"📍 *Location:* Room/Corridor {location}",
-            f"⏱ *Timestamp:* `{current_time_str}`",
+            f"⏱ *Timestamp:* `{time_display}`",
         ]
         if confidence is not None:
             msg_lines.append(f"📊 *Detection Confidence:* `{confidence:.2f}`")
@@ -78,20 +89,24 @@ def send_telegram_alert(alert_type: str, location: str, details: str = None, con
 
     elif alert_lower in ("weapon_detected", "weapon"):
         header = "🚨 *LETHAL THREAT: WEAPON DETECTED* 🚨"
+        loc_str = str(location).strip()
+        loc_display = loc_str if loc_str.lower().startswith("zone") else f"Zone {loc_str}"
         msg_lines = [
             header,
-            f"📍 *Location:* Zone {location}",
-            f"⏱ *Timestamp:* `{current_time_str}`",
+            f"📍 *Location:* {loc_display}",
+            f"⏱ *Timestamp:* `{time_display}`",
             f"⚠️ *Threat Identified:* {details if details else 'Visual weapon detection confirmed.'}",
             "👮‍♂️ *Protocol:* Immediate security dispatch triggered."
         ]
 
     elif alert_lower in ("suspicious_activity", "suspicious"):
         header = "⚠️ *SECURITY ALERT: SUSPICIOUS ACTIVITY* ⚠️"
+        loc_str = str(location).strip()
+        loc_display = loc_str if loc_str.lower().startswith("zone") else f"Zone {loc_str}"
         msg_lines = [
             header,
-            f"📍 *Location:* Zone {location}",
-            f"⏱ *Timestamp:* `{current_time_str}`",
+            f"📍 *Location:* {loc_display}",
+            f"⏱ *Timestamp:* `{time_display}`",
             f"🔍 *Infraction Reason:* {details if details else 'After-hours restricted zone entry.'}",
             "👮‍♂️ *Protocol:* Incident logged and security notified."
         ]
@@ -101,7 +116,7 @@ def send_telegram_alert(alert_type: str, location: str, details: str = None, con
         msg_lines = [
             header,
             f"📍 *Location:* {location}",
-            f"⏱ *Timestamp:* `{current_time_str}`",
+            f"⏱ *Timestamp:* `{time_display}`",
             f"📝 *Details:* {details if details else 'Security alert triggered.'}"
         ]
 

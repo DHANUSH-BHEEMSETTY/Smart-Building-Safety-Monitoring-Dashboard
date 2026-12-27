@@ -5,7 +5,7 @@ from ultralytics import YOLO
 
 def download_and_train():
     print("Downloading weapon dataset from Kaggle...")
-    path = kagglehub.dataset_download("raghavnanjappan/weapon-dataset-for-yolov5")
+    path = kagglehub.dataset_download("alinoorqureshi/weapon-detection-yolo-optimized")
     print(f"Dataset downloaded to: {path}")
     
     # Usually datasets have a data.yaml in the root or a subdirectory

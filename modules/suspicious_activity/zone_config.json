@@ -1,14 +1,15 @@
 {
+  "normalized": true,
   "zones": [
     {
       "name": "Zone A: server room",
-      "polygon": [[100, 100], [400, 100], [400, 400], [100, 400]],
+      "polygon": [[0.156, 0.208], [0.88, 0.208], [0.88, 1.0], [0.156, 1.0]],
       "restricted_start": "21:00",
       "restricted_end": "06:00"
     },
     {
       "name": "Zone B: lobby after hours",
-      "polygon": [[0, 0], [640, 0], [640, 200], [0, 200]],
+      "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 0.417], [0.0, 0.417]],
       "restricted_start": "23:00",
       "restricted_end": "05:00"
     }

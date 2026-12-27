@@ -6,11 +6,12 @@ def main():
     dataset_yaml = os.path.join(base_dir, "data", "fire_dataset", "data.yaml")
     existing_model_path = os.path.join(base_dir, "runs", "fire_smoke_det", "weights", "best.pt")
     
+    rtdetr_model_path = os.path.join(os.path.dirname(__file__), "rtdetr-l.pt")
+    rtdetr_path = rtdetr_model_path if os.path.exists(rtdetr_model_path) else "rtdetr-l.pt"
+    
     models_to_test = {
         "YOLOv8n (Current)": existing_model_path,
-        "YOLOv12n": "yolov12n.pt",
-        "YOLO26n": "yolov26n.pt",
-        "RT-DETR-ResNet50": "rtdetr-resnet50.pt"
+        "RT-DETR-L": rtdetr_path
     }
     
     results = []
